@@ -976,6 +976,17 @@
     });
   })();
 
+  /* 定員8名：受付プログラムに満席かを聞き、満席の回は選べなくする（2026-12-03）。聞けないときは受け付ける（受付側でも止める） */
+  function closeDate(r){ if (r.disabled) return; r.checked = false; r.disabled = true; r.parentNode.style.opacity = .45; r.parentNode.querySelector("small").textContent += "（受付終了）"; }
+  function closedLabel(r){ return r.parentNode.querySelector("span").firstChild.textContent + "（受付終了）"; }
+  function checkSeats(){
+    var get = fetch(GAS_URL + "?action=sem_seats&t=" + Date.now()).then(function(x){ return x.json(); }).then(function(s){
+      [].slice.call(form.querySelectorAll('input[name=date]')).forEach(function(r){ if (s[r.value] && s[r.value].full) closeDate(r); });
+    }).catch(function(){});
+    return Promise.race([get, new Promise(function(res){ setTimeout(res, 4000); })]);
+  }
+  checkSeats();
+
   
   var errBox = document.getElementById("formErr");
   function showErr(m){ errBox.textContent = m; errBox.style.display = "block"; }
@@ -993,12 +1004,15 @@
     function fallback(){ form.style.display = "none"; document.getElementById("fallback").style.display = "block"; }
     function done(){ form.style.display = "none"; var d = document.getElementById("done"); d.style.display = "block"; d.scrollIntoView({ block: "center" }); }
     if (!isReal(GAS_URL)) { fallback(); return; }
-    sending = true; btn.disabled = true; btn.textContent = "送信中…";
+    var label = btn.textContent; sending = true; btn.disabled = true; btn.textContent = "送信中…";
     LAST_CTA = "free-apply";
+    checkSeats().then(function(){
+    if (dEl.disabled) { sending = false; btn.disabled = false; btn.textContent = label; showErr(closedLabel(dEl)); return; }
     var data = { action: "sem_apply", free: "camp", date: date, name: name, email: email, region: "CAMP", method: "無料招待", src: SRC, cta: LAST_CTA, entry: ENTRY_CTA || "none", fv: FVN, website: "" };
     var send = fetch(GAS_URL, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: new URLSearchParams({ payload: JSON.stringify(data) }) });
     var timer = new Promise(function(res){ setTimeout(res, 10000); });
     Promise.race([send, timer]).then(done).catch(fallback);
+    });
   });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/budoux@0.7.0/bundle/budoux-ja.min.js"></script>
